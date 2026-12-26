@@ -7,6 +7,8 @@ type HashMapStrings = HashMap<String, String>;
 
 #[derive(Debug, Deserialize)]
 pub struct Config {
+    #[serde(rename = "steam-overlay")]
+    pub steam_overlay: Option<bool>,
     pub flags: Option<VecString>,
     pub env: Option<HashMapStrings>,
     pub gamescope: Option<Gamescope>,
@@ -33,25 +35,25 @@ fn parse_env(hm: &HashMap<String, String>) -> Vec<String> {
     res
 }
 
-fn parse_gs_params(gs: &Gamescope) -> String {
+fn parse_gs_params(gs: &Gamescope, overlay: &bool) -> String {
     let mut params: VecString = vec!["LD_PRELOAD= gamescope".to_string()];
-    let env_preload = "-- env LD_PRELOAD=\"$LD_PRELOAD\"".to_string();
+    let mut env_preload = "-- env LD_PRELOAD=\"$LD_PRELOAD\"".to_string();
 
-    if gs.width.is_some() && gs.height.is_some() {
-        let width = gs.width.as_ref().unwrap();
-        let height = gs.height.as_ref().unwrap();
+    if !*overlay {
+        params = vec!["LD_PRELOAD=\"\" gamescope".to_string()];
+        env_preload = "--".to_string();
+    }
 
+    if let Some(width) = gs.width && let Some(height) = gs.height {
         let video_size = format!("-w {} -h {}", width, height);
         params.push(video_size);
     }
 
-    if gs.scaler.is_some() {
-        let scaler = format!("-S {}", gs.scaler.as_ref().unwrap());
-        params.push(scaler);
+    if let Some(scaler) = &gs.scaler {
+        params.push(format!("-S {}", scaler));
     }
 
-    if gs.flags.is_some() {
-        let flags = gs.flags.as_ref().unwrap();
+    if let Some(flags) = &gs.flags {
         params.push(flags.join(" "));
     }
 
@@ -60,7 +62,6 @@ fn parse_gs_params(gs: &Gamescope) -> String {
     }
 
     params.push(env_preload);
-
     params.join(" ")
 }
 
@@ -69,6 +70,7 @@ pub fn parse_params(config: &Config) -> String {
     let gs: &Option<Gamescope> = &config.gamescope;
     let flags: &Option<VecString> = &config.flags;
     let dll_overrides: &Option<HashMapStrings> = &config.dll_overrides;
+    let steam_overlay: &bool = &config.steam_overlay.unwrap_or(true);
     let mut add_command = false;
 
     let mut params: Vec<String> = vec![];
@@ -85,7 +87,7 @@ pub fn parse_params(config: &Config) -> String {
     }
 
     if gs.is_some() {
-        let gs_params = parse_gs_params(gs.as_ref().unwrap());
+        let gs_params = parse_gs_params(gs.as_ref().unwrap(), steam_overlay);
         params.push(gs_params);
         add_command = true;
     }

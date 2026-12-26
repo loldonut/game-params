@@ -5,6 +5,9 @@ Genearates params for Steam
 ## all available options (example)
 
 ```toml
+# Disable Steam Overlay (on by default)
+steam-overlay = false
+
 # Launch options for the game/executable
 flags = [
     "-norestrictions",
